@@ -4,23 +4,30 @@
   // Her elin açma şartı. Sonraki ellerin kuralı gelince buraya eklenir; liste biterse son kural geçerli.
   // Her satır bir el; içindeki her [tür, boy] açılması gereken bir gruptur.
   const EL_KURALI = [
-    [['kut', 3]],               // 1. el
-    [['seri', 3]],              // 2. el
-    [['kut', 4]],               // 3. el
-    [['seri', 4]],              // 4. el
-    [['kut', 3], ['kut', 3]],   // 5. el
-    [['seri', 3], ['seri', 3]], // 6. el
-    [['kut', 3], ['seri', 3]],  // 7. el
-    [['kut', 4], ['kut', 4]],   // 8. el
-    [['seri', 4], ['seri', 4]], // 9. el
-    [['kut', 4], ['seri', 4]],  // 10. el
-    [['kut', 4], ['seri', 5]],  // 11. el
+    [['kut', 3]],                                   // 1. el
+    [['seri', 3]],                                  // 2. el
+    [['kut', 3], ['kut', 3]],                       // 3. el
+    [['seri', 3], ['seri', 3]],                     // 4. el
+    [['kut', 3], ['seri', 3]],                      // 5. el
+    [['kut', 4]],                                   // 6. el
+    [['seri', 4]],                                  // 7. el
+    [['kut', 3], ['seri', 4]],                      // 8. el
+    [['kut', 4], ['kut', 4]],                       // 9. el
+    [['seri', 4], ['seri', 4]],                     // 10. el
+    [['kut', 4], ['seri', 4]],                      // 11. el
+    [['seri', 5]],                                  // 12. el
+    [['kut', 3], ['seri', 5]],                      // 13. el
+    [['kut', 4], ['seri', 5]],                      // 14. el
+    [['seri', 5], ['seri', 5]],                     // 15. el
+    Array.from({ length: 5 }, () => ['cift', 2]),   // 16. el
   ];
   const SON = EL_KURALI.length;
   const kural = el => EL_KURALI[Math.min(el, SON) - 1];
+  const ciftEli = el => kural(el)[0][0] === 'cift';
   const kuralYazi = el => {
-    const k = kural(el), y = ([t, b]) => `${b}’${b === 5 ? 'li' : 'lü'} ${t === 'kut' ? 'küt' : 'seri'}`;
-    return k.length > 1 && k.every(x => x.join() === k[0].join()) ? `${k.length} tane ${y(k[0])}` : k.map(y).join(' + ');
+    if (ciftEli(el)) return `${kural(el).length} Çift`;
+    const k = kural(el), y = ([t, b]) => `${b}’${b === 5 ? 'li' : 'lü'} ${t === 'kut' ? 'Küt' : 'Seri'}`;
+    return k.length > 1 && k.every(x => x.join() === k[0].join()) ? `${k.length} Tane ${y(k[0])}` : k.map(y).join(' + ');
   };
 
   function karistir(a) {
@@ -60,25 +67,38 @@
     return null;
   }
   // Taşları küt/seri olarak tanır: {tip, taslar} ya da null
+  // Çift: aynı rengin aynı sayısından iki taş (biri sahte okey olabilir). Yalnız çift elinin açılışında geçer.
+  const ciftMi = t => t.length === 2 && t.some(x => !x.j) && (t.some(x => x.j) || t[0].r === t[1].r && t[0].s === t[1].s);
   function grup(t, tip) {
+    if (tip === 'cift') return ciftMi(t) ? { tip, taslar: t } : null;
     if (tip !== 'seri' && kutMu(t)) return { tip: 'kut', taslar: t };
     const d = tip !== 'kut' && seriDuz(t);
     return d ? { tip: 'seri', taslar: d } : null;
   }
   // Masadaki gruba taş eklenince oluşan yeni dizi, uymuyorsa null
   function ekle(k, t) {
+    if (k.tip === 'cift') return null;
     if (k.tip !== 'seri') return k.taslar.length < 4 && kutMu([...k.taslar, t]) ? [...k.taslar, t] : null;
     for (const d of [[...k.taslar, t], [t, ...k.taslar]]) { const s = seriDuz(d); if (s) return s; }
     return null;
+  }
+  // Serinin iki ucuna da uyan taş (çoğunlukla sahte okey) için seçenekler: [{uc, s: yerine geçeceği sayı, r, taslar}]
+  function uclar(k, t) {
+    if (k.tip !== 'seri') return [];
+    const o = [], i = k.taslar.findIndex(x => !x.j), a = k.taslar[i], n = k.taslar.length;
+    const v = a.s === 1 && i > 0 ? 14 - i : a.s - i;             // serinin ilk sayısı
+    if (seriDuz([t, ...k.taslar])?.[0] === t && v > 1) o.push({ uc: 'bas', s: v - 1, r: a.r, taslar: [t, ...k.taslar] });
+    if (seriDuz([...k.taslar, t])?.[0] === k.taslar[0] && v + n <= 14) o.push({ uc: 'son', s: v + n === 14 ? 1 : v + n, r: a.r, taslar: [...k.taslar, t] });
+    return o;
   }
   const eklenir = (k, t) => !!ekle(k, t);
   // Taş, gruptaki sahte okeyin yerine geçiyorsa yeni dizi, yoksa null
   function yerine(k, t) {
     if (t.j) return null;
-    if (k.tip !== 'seri' && k.taslar.length < 4) return null;   // kütteki okey, küt 4 taşa tamamlanmadan alınmaz
+    if (k.tip !== 'seri' && k.tip !== 'cift' && k.taslar.length < 4) return null;   // kütteki okey, küt 4 taşa tamamlanmadan alınmaz
     for (let i = 0; i < k.taslar.length; i++) if (k.taslar[i].j) {
       const d = k.taslar.map((x, n) => n === i ? t : x);
-      if (k.tip === 'seri' ? seriDuz(d) : kutMu(d)) return { taslar: d, okey: k.taslar[i] };
+      if (k.tip === 'seri' ? seriDuz(d) : k.tip === 'cift' ? ciftMi(d) : kutMu(d)) return { taslar: d, okey: k.taslar[i] };
     }
     return null;
   }
@@ -120,12 +140,20 @@
     S.eller[S.sira].push(t); S.faz = 'oyna'; S.yeniActi = 0;
     return t;
   }
+  // Elde kalan taşın cezası: 1, 11, 12 ve 13 onar puan, diğerleri kendi sayısı kadar
+  const deger = t => t.s === 1 || t.s > 10 ? 10 : t.s;
+  // Çift elinde, atılan taşın eşini tutan ve henüz açmamış oyuncu (yoksa -1). Taş önce ona sorulur.
+  function esTutan(S, t) {
+    if (!ciftEli(S.el) || t.j) return -1;
+    return S.eller.findIndex((e, p) => p !== S.atan && !S.acik[p] && e.some(x => !x.j && x.r === t.r && x.s === t.s));
+  }
   // Atılan taş sırayla sorulur. Sırası gelen cezasız alır; başkası alırsa desteden bir taş daha + ceza.
   function yanit(S, al, ceza) {
     const p = S.sorulan;
     if (!al) {
-      S.sorulan = (p + 1) % 4;
-      if (S.sorulan === S.atan) { S.faz = 'cek'; S.sorulan = -1; }
+      const es = S.es ?? -1, l = [1, 2, 3].map(i => (S.atan + i) % 4), sirali = es < 0 ? l : [es, ...l.filter(x => x !== es)];
+      S.sorulan = sirali[sirali.indexOf(p) + 1] ?? -1;
+      if (S.sorulan < 0) S.faz = 'cek';
       return { p, al: false };
     }
     const alinan = [S.atilan.pop()]; let c = 0;
@@ -152,14 +180,14 @@
     if (!S.acik[p]) { S.acik[p] = 1; S.yeniActi = 1; }
     return null;
   }
-  function isle(S, id, ki) {
+  function isle(S, id, ki, uc) {
     const p = S.sira, el = S.eller[p], t = el.find(x => x.id === id), k = S.kutler[ki];
     if (S.faz !== 'oyna') return 'Önce taş çek.';
     if (!S.acik[p]) return `Taş işlemek için önce ${kuralYazi(S.el)} açmalısın.`;
     if (S.yeniActi) return 'Yeni açtın. Başka taş için sıranın tekrar gelmesini bekle.';
     if (!t || !k || !eklenir(k, t)) return 'Bu taş oraya uymuyor.';
     if (el.length < 2) return 'Son taşını atarak bitirmelisin.';
-    S.eller[p] = el.filter(x => x !== t); k.taslar = ekle(k, t);
+    S.eller[p] = el.filter(x => x !== t); k.taslar = (uc && uclar(k, t).find(x => x.uc === uc)?.taslar) || ekle(k, t);
     return null;
   }
   // Masadaki sahte okeyin yerine gerçek taşı koyup okeyi ele alır
@@ -168,7 +196,7 @@
     if (S.faz !== 'oyna') return 'Önce taş çek.';
     if (!S.acik[p]) return `Okeyi almak için önce ${kuralYazi(S.el)} açmalısın.`;
     if (S.yeniActi) return 'Yeni açtın. Okeyi almak için sıranın tekrar gelmesini bekle.';
-    if (k && k.tip !== 'seri' && k.taslar.length < 4) return 'Küt 4 taş olmadan okey alınmaz. Önce eksik taş işlenmeli.';
+    if (k && k.tip !== 'seri' && k.tip !== 'cift' && k.taslar.length < 4) return 'Küt 4 taş olmadan okey alınmaz. Önce eksik taş işlenmeli.';
     const y = t && k && yerine(k, t); if (!y) return 'Bu taş okeyin yerine uymuyor.';
     k.taslar = y.taslar; S.eller[p] = [...el.filter(x => x !== t), y.okey];
     return null;
@@ -181,13 +209,14 @@
     S.atilan.push(S.eller[p].splice(i, 1)[0]); S.atan = p;
     if (!S.eller[p].length) { bitir(S, p); return null; }
     S.sira = S.sorulan = (p + 1) % 4; S.faz = 'teklif'; S.yeniActi = 0;
+    S.es = esTutan(S, S.atilan[S.atilan.length - 1]); if (S.es >= 0) S.sorulan = S.es;
     return null;
   }
   function bitir(S, p) { S.faz = 'bitti'; S.bitiren = p; S.sorulan = -1; }
   function hesapla(S, jp) {
     // Eşli oyunda eli bitirenin takımına (kendisi ve karşısındaki) elde kalan taş cezası yazılmaz
     const muaf = i => S.esli && S.bitiren >= 0 && i % 2 === S.bitiren % 2;
-    const kalan = S.eller.map((e, i) => muaf(i) ? 0 : e.reduce((a, t) => a + (t.j ? jp : t.s), 0));
+    const kalan = S.eller.map((e, i) => muaf(i) ? 0 : e.reduce((a, t) => a + (t.j ? jp : deger(t)), 0));
     kalan.forEach((k, i) => S.toplam[i] += k);
     S.gecmis.push({ el: S.el, kalan, ceza: [...S.elCeza], bitiren: S.bitiren });
   }
@@ -234,11 +263,21 @@
   const cikar = (el, g) => { const s = new Set(g.flat().map(t => t.id)); return el.filter(t => !s.has(t.id)); };
   const kaplama = el => dizilim(el).reduce((a, g) => a + g.length, 0);
   // Elin açma şartını karşılayan en iyi gruplar, yoksa null
+  // Eldeki çiftler; hedefe yetmiyorsa sahte okeyle tamamlar
+  function ciftler(el, hedef = 0) {
+    const m = {}, o = [], tek = [], J = el.filter(t => t.j);
+    for (const t of el) if (!t.j) (m[t.r + '-' + t.s] ??= []).push(t);
+    for (const l of Object.values(m)) (l.length > 1 ? o : tek).push(l.slice(0, 2));
+    o.sort((a, b) => b[0].s - a[0].s); tek.sort((a, b) => b[0].s - a[0].s);
+    if (o.length < hedef && o.length + Math.min(J.length, tek.length) >= hedef) while (o.length < hedef) o.push([tek.shift()[0], J.shift()]);
+    return o;
+  }
   function acilisBul(el, no) {
+    if (ciftEli(no)) { const n = kural(no).length, c = ciftler(el, n); return c.length >= n && el.length > n * 2 ? c.slice(0, n) : null; }
     const k = kural(no); let en = null;
     const ara = (kalan, i, g) => {
       if (i === k.length) {
-        const p = kaplama(kalan) + 3 * kalan.filter(t => t.j).length + g.flat().reduce((a, t) => a + (t.j ? 0 : t.s), 0) * .01;
+        const p = kaplama(kalan) + 3 * kalan.filter(t => t.j).length + g.flat().reduce((a, t) => a + (t.j ? 0 : deger(t)), 0) * .01;
         if (kalan.length && (!en || p > en.p)) en = { p, g }; return;
       }
       for (const jk of [0, 1, 2]) { const a = adaylar(kalan, k[i][0], k[i][1], jk); if (a.length) { a.slice(0, k.length > 1 ? 14 : 30).forEach(x => ara(cikar(kalan, x), i + 1, [...g, x])); if (en) break; } }
@@ -261,6 +300,7 @@
     return kalip[tip + boy] = o;
   }
   function uzaklik(el, no) {
+    if (ciftEli(no)) return Math.max(0, kural(no).length - ciftler(el).length - el.filter(t => t.j).length);
     const n = new Int8Array(52), k = kural(no); let j = 0, en = 99;
     for (const t of el) t.j ? j++ : n[t.r * 13 + t.s - 1]++;
     const ara = (i, eksik) => {
@@ -285,11 +325,13 @@
   }
 
   // ---- bilgisayar ----
+  // Çift elinde taşın eşi masada ya da atılanlarda göründüyse tutmanın faydası yok
+  const esiCikti = (S, t) => [...S.atilan, ...S.kutler.flatMap(k => k.taslar)].some(x => x !== t && !x.j && x.r === t.r && x.s === t.s);
   function botIster(S, p, ceza) {
     const t = S.atilan[S.atilan.length - 1], el = S.eller[p], sirasi = p === S.sira, yeni = [...el, t];
     if (S.acik[p]) return sirasi && (!!t.j || islenir(S, t) || kaplama(yeni) > kaplama(el));
     const once = uzaklik(el, S.el), sonra = uzaklik(yeni, S.el);
-    if (sirasi) return !!t.j || sonra < once || kaplama(yeni) > kaplama(el);
+    if (sirasi) return !!t.j || sonra < once || !ciftEli(S.el) && kaplama(yeni) > kaplama(el);
     return sonra < once && sonra <= 1 && Math.random() < (ceza <= 10 ? .6 : ceza <= 30 ? .4 : .15) / (sonra + 1);
   }
   function botHamle(S, c) {
@@ -306,14 +348,15 @@
       for (const t of el) for (let i = 0; i < S.kutler.length; i++) if (eklenir(S.kutler[i], t) && !isle(S, t.id, i)) return { t: 'isle', p, tas: t };
     }
     const acik = S.acik[p], bos = new Set(cikar(el, dizilim(el))), gercek = el.filter(t => !t.j);
+    const cift = !acik && ciftEli(S.el);
     const sec = !gercek.length ? el : acik && gercek.some(t => bos.has(t)) ? gercek.filter(t => bos.has(t)) : gercek;
     let iyi = null, en = -1e9;
     for (const t of sec) {
-      const v = (t.j ? 25 : t.s) * (acik ? 1 : .3) - 3 * yakin(t, el, S.el, acik) - (atCezasi(S, t.id, c)?.c || 0) - (acik ? 0 : 60 * uzaklik(el.filter(x => x !== t), S.el) + (bos.has(t) ? 0 : 10));
+      const v = (t.j ? 25 : deger(t)) * (acik ? 1 : .3) - (cift ? (esiCikti(S, t) ? 0 : 12) : 3 * yakin(t, el, S.el, acik)) - (atCezasi(S, t.id, c)?.c || 0) - (acik ? 0 : 60 * uzaklik(el.filter(x => x !== t), S.el) + (cift || bos.has(t) ? 0 : 10));
       if (v > en) { en = v; iyi = t; }
     }
     at(S, iyi.id, c);
     return { t: 'at', p, tas: iyi };
   }
-  g.KUT = { SON, uzaklik, RENK, kural, kuralYazi, yeniOyun, elBaslat, oynayan, grup, eklenir, acilisSec, acilisBul, hepsiniBul, cikar, cek, yanit, ac, isle, okeyAl, yerine, islenir, atCezasi, at, hesapla, botHamle };
+  g.KUT = { SON, deger,  ciftEli, ciftler, uzaklik, RENK, kural, kuralYazi, yeniOyun, elBaslat, oynayan, grup, eklenir, uclar, acilisSec, acilisBul, hepsiniBul, cikar, cek, yanit, ac, isle, okeyAl, yerine, islenir, atCezasi, at, hesapla, botHamle };
 })(typeof window === 'undefined' ? globalThis : window);

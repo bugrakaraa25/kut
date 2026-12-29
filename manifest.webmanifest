@@ -1,6 +1,6 @@
 {
-  "name": "Küt", "short_name": "Küt", "lang": "tr",
-  "description": "Okey taşlarıyla 4 oyuncu, 11 el",
+  "name": "KÜT", "short_name": "KÜT", "lang": "tr",
+  "description": "Okey Taşlarıyla 4 Oyuncu, 16 El",
   "start_url": "./", "scope": "./", "display": "fullscreen", "orientation": "landscape",
   "background_color": "#0d6670", "theme_color": "#083f47",
   "icons": [
